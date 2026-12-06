@@ -6,15 +6,16 @@
 # Re-running is safe; finished steps are skipped. Prints the env vars to use at the end.
 set -euo pipefail
 PREFIX="${GF_PREFIX:-$HOME/.gridfinity}"
-LIB="${GRIDFINITY_LIB:-$HOME/gridfinity_extended_openscad}"
+LIB="${GRIDFINITY_LIB:-$PREFIX/lib}"
+VENV="$PREFIX/venv"          # pi fork: isolated venv, never touches system Python
 mkdir -p "$PREFIX/bin"
 
-# 1. Python packages
-python3 -c "import cv2, numpy, scipy, shapely, trimesh, ezdxf, reportlab, PIL" 2>/dev/null || \
-  pip install -q opencv-contrib-python-headless numpy scipy shapely trimesh ezdxf reportlab pillow manifold3d \
-      --break-system-packages 2>/dev/null || \
-  pip install -q opencv-contrib-python-headless numpy scipy shapely trimesh ezdxf reportlab pillow manifold3d
-python3 -c "import cv2; cv2.aruco" || { echo "OpenCV without aruco - install opencv-contrib-python-headless"; exit 1; }
+# 1. Python packages (in a venv under $PREFIX)
+[ -x "$VENV/bin/python" ] || python3 -m venv "$VENV"
+PY="$VENV/bin/python"
+"$PY" -c "import cv2, numpy, scipy, shapely, trimesh, ezdxf, reportlab, PIL, manifold3d" 2>/dev/null || \
+  "$PY" -m pip install -q opencv-contrib-python-headless numpy scipy shapely trimesh ezdxf reportlab pillow manifold3d
+"$PY" -c "import cv2; cv2.aruco" || { echo "OpenCV without aruco - install opencv-contrib-python-headless"; exit 1; }
 
 # 2. OpenSCAD development snapshot
 have_new_openscad() { "$1" --version 2>&1 | grep -qE 'version 20(2[4-9]|[3-9][0-9])'; }
@@ -45,9 +46,10 @@ fi
 echo "Library: $LIB ($(git -C "$LIB" log -1 --format=%cd --date=short 2>/dev/null || echo unknown))"
 
 # 4. Smoke test
-TMP=$(mktemp -d)
+TMP="$PREFIX/tmp"; mkdir -p "$TMP"   # not /tmp: snap OpenSCAD cannot write there
 "$OSCAD" --backend=manifold -o "$TMP/t.stl" -D 'width=[1,0]' -D 'depth=[1,0]' -D 'height=[2,0]' \
-  "$LIB/gridfinity_basic_cup.scad" >/dev/null 2>&1 && echo "Smoke test: OK" || { echo "Smoke test FAILED"; exit 1; }
+  "$LIB/gridfinity_basic_cup.scad" >/dev/null 2>&1 && rm -rf "$TMP"; echo "Smoke test: OK" || { echo "Smoke test FAILED"; exit 1; }
 echo
 echo "export OPENSCAD=$OSCAD"
 echo "export GRIDFINITY_LIB=$LIB"
+echo "export GF_PY=$PY      # run the scripts with \"\$GF_PY\", not python3"

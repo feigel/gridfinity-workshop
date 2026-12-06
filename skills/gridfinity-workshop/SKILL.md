@@ -80,6 +80,10 @@ bash <skill-dir>/scripts/setup_env.sh        # prints OPENSCAD=... and GRIDFINIT
 export OPENSCAD=... GRIDFINITY_LIB=...       # use the printed values in later commands
 ```
 
+**pi fork:** setup uses a venv (`$GF_PREFIX/venv`, default `~/.gridfinity`) and also prints `GF_PY`. Run every
+`python3 scripts/...` command below as `"$GF_PY" scripts/...` so it uses the venv. Keep outputs and temp files
+under the user's home (snap OpenSCAD cannot write to `/tmp`).
+
 It installs the Python packages, the **OpenSCAD development snapshot** (the library needs it — the
 2021.01 release in most package managers fails with a parser error) and clones
 `github.com/ostat/gridfinity_extended_openscad`, then renders a test bin. Linux x86_64 is automatic;
